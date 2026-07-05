@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>回転寿司 セルフオーダーシステム</title>
+    <style>
+        :root {
+            --primary-color: #d32f2f;
+            --secondary-color: #f4c430;
+            --bg-dark: #1a1a1a;
+            --panel-bg: #2a2a2a;
+            --text-light: #ffffff;
+            --text-dark: #333333;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+        }
+
+        /* 画面全体を100%使い切るための設定 */
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #f5f5f5;
+        }
+
+        /* 全体コンテナ：無駄な外枠（ベゼル）を無くし画面全体に広げる */
+        .system-container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 画面上部：ヘッダー */
+        header {
+            height: 60px;
+            background: linear-gradient(180deg, #3a3a3a, #222);
+            border-bottom: 3px solid var(--secondary-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            color: var(--text-light);
+            z-index: 10;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .table-number {
+            background: var(--primary-color);
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .logo {
+            font-size: 1.4rem;
+            font-weight: bold;
+            letter-spacing: 2px;
+            color: var(--secondary-color);
+            text-shadow: 1px 1px 2px black;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-size: 0.9rem;
+        }
+
+        .btn-lang {
+            background: #444;
+            color: white;
+            border: 1px solid #666;
+            padding: 6px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        /* メインエリア（ヘッダーとフッターの残りの縦幅全体） */
+        .main-container {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 左側：大カテゴリナビ（画面全体の高さに連動） */
+        .category-nav {
+            width: 160px;
+            background: #e0e0e0;
+            border-right: 2px solid #ccc;
+            display: flex;
+            flex-direction: column;
+            z-index: 2;
+        }
+
+        .category-btn {
+            flex: 1; /* カテゴリボタンを縦いっぱいに均等に広げる */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.1rem;
+            border-bottom: 1px solid #ccc;
+            background: #f0f0f0;
+            color: var(--text-dark);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .category-btn.active {
+            background: var(--primary-color);
+            color: white;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.3);
+        }
+
+        /* 中央：コンテンツ・商品選択エリア */
+        .content-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #fff;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* サブカテゴリタブ */
+        .sub-category-bar {
+            height: 50px;
+            background: #eeeeee;
+            display: flex;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .sub-tab {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 0.95rem;
+            border-right: 1px solid #ddd;
+            background: #f9f9f9;
+            cursor: pointer;
+        }
+
+        .sub-tab.active {
+            background: #fff;
+            border-bottom: 3px solid var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        /* 商品グリッド（画面全体の大きさに合わせて自動で伸縮） */
+        .product-grid {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 15px;
+            padding: 15px;
+            background: #f0f0f0;
+        }
+
+        /* 商品カード */
+        .product-card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid #ddd;
+            cursor: pointer;
+        }
+
+        .product-card.active {
+            border: 3px solid var(--primary-color);
+            background: #fff5f5;
+        }
+
+        .product-img-mock {
+            flex: 1; /* 画像エリアも画面サイズに合わせて伸縮 */
+            background: #fafafa;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            border-bottom: 1px solid #eee;
+        }
+
+        .product-info {
+            padding: 12px;
+            background: white;
+        }
+
+        .product-name {
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: var(--text-dark);
+            margin-bottom: 4px;
+        }
+
+        .product-price {
+            color: var(--primary-color);
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        /* CSS寿司アイコン */
+        .sushi-icon {
+            width: 70px;
+            height: 35px;
+            background: #fff;
+            border-radius: 15px 15px 8px 8px;
+            position: relative;
+            box-shadow: 0 3px 4px rgba(0,0,0,0.1);
+        }
+        .sushi-icon::before {
+            content: '';
+            position: absolute;
+            top: -6px; left: -4px; right: -4px; height: 16px;
+            border-radius: 12px 12px 4px 4px;
+            background: var(--neta-color, #ff4757);
+        }
+        .maguro { --neta-color: #d32f2f; }
+        .salmon { --neta-color: #ff7f50; }
+        .tamago { --neta-color: #ffea00; border: 1px solid #e0c000; }
+        .ebi { --neta-color: #ffa07a; }
+        .ikura { --neta-color: #ff3838; }
+
+        /* 右側：固定パネル（画面サイズに関わらず幅320pxで固定、高さは全体に広がる） */
+        .right-side-panel {
+            width: 320px;
+            background: #fff;
+            border-left: 2px solid #ccc;
+            display: flex;
+            flex-direction: column;
+            z-index: 2;
+        }
+
+        .panel-header {
+            background: #333;
+            color: white;
+            padding: 15px;
+            font-weight: bold;
+            font-size: 1.1rem;
+            text-align: center;
+        }
+
+        .panel-content {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #fafafa;
+        }
+
+        /* パネル内の各種状態ビュー */
+        .view-section {
+            display: none;
+            height: 100%;
+            flex-direction: column;
+        }
+        .view-section.active {
+            display: flex;
+        }
+
+        .option-group {
+            margin-bottom: 20px;
+        }
+        .option-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            font-size: 1rem;
+            color: #555;
+        }
+        .option-selectors {
+            display: flex;
+            gap: 10px;
+        }
+        .opt-btn {
+            flex: 1;
+            padding: 12px 4px;
+            border: 2px solid #ccc;
+            background: white;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            text-align: center;
+        }
+        .opt-btn.active {
+            border-color: var(--primary-color);
+            background: #fff5f5;
+            color: var(--primary-color);
+        }
+
+        .quantity-selector {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            margin-top: 10px;
+        }
+        .btn-qty {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            border: 1px solid #ccc;
+            background: #eee;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .qty-display {
+            font-size: 1.8rem;
+            font-weight: bold;
+            width: 40px;
+            text-align: center;
+        }
+
+        .btn-add-cart {
+            width: 100%;
+            padding: 18px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 15px;
+            box-shadow: 0 4px 0 #900;
+        }
+
+        /* リスト用 */
+        .panel-list-wrapper {
+            flex: 1;
+            overflow-y: auto;
+            margin-bottom: 15px;
+        }
+        .mini-list-item {
+            background: white;
+            border: 1px solid #ddd;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            font-size: 0.95rem;
+        }
+        .mini-list-item .item-top {
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            margin-bottom: 6px;
+        }
+
+        .checkout-complete-msg {
+            text-align: center;
+            color: #2e7d32;
+            margin-top: 60px;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        /* 画面下部：フッター */
+        footer {
+            height: 90px;
+            background: #222;
+            border-top: 2px solid #444;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            justify-content: space-between;
+            z-index: 10;
+        }
+
+        .footer-left {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-footer {
+            height: 65px;
+            padding: 0 20px;
+            border-radius: 8px;
+            border: none;
+            font-weight: bold;
+            font-size: 1rem;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 4px;
+        }
+        .btn-call { background: #555; color: white; }
+        .btn-history { background: #444; color: white; border: 1px solid #666; }
+        .btn-checkout { background: #eb9800; color: white; }
+        
+        .btn-footer.active {
+            background: #fff;
+            color: #222;
+            border: 2px solid var(--secondary-color);
+        }
+
+        .footer-center-cart {
+            flex: 1;
+            margin: 0 20px;
+            background: #333;
+            height: 65px;
+            border-radius: 8px;
+            padding: 5px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            color: white;
+            border: 1px solid #444;
+        }
+
+        .cart-count-total {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+        .cart-count-total span {
+            color: var(--secondary-color);
+            font-size: 1.6rem;
+            margin: 0 4px;
+        }
+
+        .btn-order-trigger {
+            height: 65px;
+            width: 160px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            box-shadow: 0 4px 0 #990000;
+            cursor: pointer;
+        }
+        .btn-order-trigger:disabled {
+            background: #555;
+            box-shadow: none;
+            color: #888;
+            cursor: not-allowed;
+        }
+
+        /* 特急レーン通知演出 */
+        .delivery-toast {
+            position: absolute;
+            top: -120px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 550px;
+            background: #ffeb3b;
+            color: #000;
+            border: 4px solid #f57f17;
+            border-radius: 8px;
+            padding: 18px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.3rem;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            z-index: 999;
+            transition: top 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .delivery-toast.show {
+            top: 80px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="system-container">
+        <div class="delivery-toast" id="deliveryToast">
+            <div id="deliveryToastName">🍣 まもなくお寿司が到着します！ 🍣</div>
+            <div style="font-size:0.9rem; margin-top:5px; color:#555;">商品をお取りください</div>
+        </div>
+
+        <header>
+            <div class="header-left">
+                <span class="table-number">番台 12</span>
+                <span class="logo">回転寿司 すし丸</span>
+            </div>
+            <div class="header-right">
+                <div id="clock">18:30</div>
+                <button class="btn-lang">Language</button>
+            </div>
+        </header>
+
+        <div class="main-container">
+            <div class="category-nav" id="mainCategories"></div>
+
+            <div class="content-area">
+                <div class="sub-category-bar" id="subCategories"></div>
+                <div class="product-grid" id="productGrid"></div>
+            </div>
+
+            <div class="right-side-panel">
+                <div class="panel-header" id="panelHeaderTitle">商品選択</div>
+                <div class="panel-content">
+                    
+                    <div class="view-section active" id="viewNone">
+                        <div style="text-align:center; color:#888; margin-top:120px; font-size:1rem; line-height: 1.6;">
+                            左側の商品をタップすると<br>ここにオプションが表示されます
+                        </div>
+                    </div>
+
+                    <div class="view-section" id="viewOptions">
+                        <div class="option-group">
+                            <div class="option-title" id="optProductName" style="font-size:1.2rem; color:#222; border-bottom:1px solid #ddd; padding-bottom:5px;">-</div>
+                        </div>
+                        <div class="option-group">
+                            <div class="option-title">わさび</div>
+                            <div class="option-selectors">
+                                <button class="opt-btn active" id="optWasabiIn" onclick="setOption('wasabi', 'あり')">わさび入</button>
+                                <button class="opt-btn" id="optWasabiOut" onclick="setOption('wasabi', 'なし')">さび抜</button>
+                            </div>
+                        </div>
+                        <div class="option-group">
+                            <div class="option-title">シャリの量</div>
+                            <div class="option-selectors">
+                                <button class="opt-btn active" id="optShariNormal" onclick="setOption('shari', '普通')">普通</button>
+                                <button class="opt-btn" id="optShariMini" onclick="setOption('shari', '半分')">半分</button>
+                            </div>
+                        </div>
+                        <div class="option-group">
+                            <div class="option-title">数量</div>
+                            <div class="quantity-selector">
+                                <button class="btn-qty" onclick="changeQty(-1)">-</button>
+                                <span class="qty-display" id="panelQty">1</span>
+                                <button class="btn-qty" onclick="changeQty(1)">+</button>
+                            </div>
+                        </div>
+                        <button class="btn-add-cart" onclick="addToCart()">カートへ入れる</button>
+                    </div>
+
+                    <div class="view-section" id="viewHistory">
+                        <div class="panel-list-wrapper" id="historyList"></div>
+                    </div>
+
+                    <div class="view-section" id="viewCheckout">
+                        <div id="checkoutActiveArea" style="display: flex; flex-direction: column; height: 100%;">
+                            <div class="panel-list-wrapper" id="checkoutList"></div>
+                            <div id="checkoutSummary" style="font-weight:bold; border-top:2px solid #ddd; padding-top:10px; font-size:1rem; margin-bottom:10px; line-height: 1.6;"></div>
+                            <button class="btn-add-cart" style="background:#eb9800; box-shadow:0 4px 0 #b87600;" onclick="finalCheckoutInFrame()">注文を確定して会計</button>
+                        </div>
+                        <div id="checkoutCompleteArea" style="display: none;">
+                            <div class="checkout-complete-msg">
+                                <span style="font-size: 3rem;">✔️</span><br><br>
+                                お会計が確定しました。<br><br>
+                                伝票を持ってお近くの<br>お会計レジまでお越しください。
+                            </div>
+                            <button class="btn-add-cart" style="background:#666; box-shadow:0 4px 0 #444; margin-top:30px;" onclick="switchRightView('none')">戻る</button>
+                        </div>
+                    </div>
+
+                    <div class="view-section" id="viewCall">
+                        <div style="text-align:center; color:#d32f2f; margin-top:100px; font-weight:bold; font-size:1.1rem; line-height: 1.6;">
+                            <span style="font-size:3.5rem;">🔔</span><br><br>
+                            店員をお呼びしています。<br>そのままお待ちください。
+                        </div>
+                        <button class="btn-add-cart" style="background:#666; box-shadow:0 4px 0 #444; margin-top:40px;" onclick="switchRightView('none')">呼出をキャンセル</button>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <div class="footer-left">
+                <button class="btn-footer btn-call" id="footBtnCall" onclick="switchRightView('call')">
+                    <span>🔔</span><span>店員呼出</span>
+                </button>
+                <button class="btn-footer btn-history" id="footBtnHistory" onclick="switchRightView('history')">
+                    <span>📋</span><span>注文履歴</span>
+                </button>
+                <button class="btn-footer btn-checkout" id="footBtnCheckout" onclick="switchRightView('checkout')">
+                    <span>💴</span><span>お会計</span>
+                </button>
+            </div>
+
+            <div class="footer-center-cart">
+                <div style="font-size:0.9rem; color:#aaa;">未送信のトレイ</div>
+                <div class="cart-count-total">合計<span id="cartCount">0</span>皿</div>
+            </div>
+
+            <div>
+                <button class="btn-order-trigger" id="orderSubmitBtn" disabled onclick="submitOrder()">
+                    注文する
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        // --- データの定義 ---
+        const menuData = {
+            "にぎり": {
+                "定番": [
+                    { id: 101, name: "厳選まぐろ", price: 120, type: "maguro" },
+                    { id: 102, name: "とろサーモン", price: 150, type: "salmon" },
+                    { id: 103, name: "熟成大とろ", price: 300, type: "maguro" },
+                    { id: 104, name: "茹でえび", price: 120, type: "ebi" },
+                    { id: 105, name: "たまご焼き", price: 100, type: "tamago" },
+                    { id: 106, name: "びん長まぐろ", price: 120, type: "maguro" }
+                ],
+                "炙り・チーズ": [
+                    { id: 111, name: "炙りサーモンチーズ", price: 150, type: "salmon" },
+                    { id: 112, name: "炙りえびマヨ", price: 150, type: "ebi" }
+                ]
+            },
+            "軍艦・巻物": {
+                "軍艦": [
+                    { id: 201, name: "たっぷりいくら", price: 240, type: "ikura" },
+                    { id: 202, name: "ねぎとろ軍艦", price: 120, type: "maguro" }
+                ],
+                "巻物": [
+                    { id: 211, name: "鉄火巻き", price: 150, type: "maguro" },
+                    { id: 212, name: "かっぱ巻き", price: 100, type: "tamago" }
+                ]
+            },
+            "サイドメニュー": {
+                "汁物・麺": [
+                    { id: 301, name: "特製魚だし味噌汁", price: 180, type: "none" },
+                    { id: 302, name: "こだわり醤油ラーメン", price: 380, type: "none" }
+                ],
+                "デザート": [
+                    { id: 401, name: "濃厚プリン", price: 220, type: "none" },
+                    { id: 402, name: "ミルクジェラート", price: 150, type: "none" }
+                ]
+            }
+        };
+
+        const deliveryAudio = new Audio("https://files.catbox.moe/gw3p2e.mp3");
+
+        // --- 状態管理 ---
+        let currentMainCat = "にぎり";
+        let currentSubCat = "定番";
+        
+        let cart = [];
+        let orderHistory = [];      
+        let deliveryQueue = [];     
+        let isDelivering = false;   
+
+        let selectedProduct = null;
+        let currentOptions = { wasabi: "あり", shari: "普通", qty: 1 };
+        let activePanelType = "none"; 
+
+        window.onload = () => {
+            renderMainCategories();
+            renderSubCategories();
+            renderProducts();
+            updateClock();
+            setInterval(updateClock, 1000);
+        };
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').innerText = 
+                `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        }
+
+        // --- 画面内右側ビューコントロール ---
+        function switchRightView(type) {
+            activePanelType = type;
+            document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.btn-footer').forEach(b => b.classList.remove('active'));
+
+            const title = document.getElementById('panelHeaderTitle');
+
+            if (type === 'none') {
+                title.innerText = "商品選択";
+                document.getElementById('viewNone').classList.add('active');
+                selectedProduct = null;
+                renderProducts();
+            } 
+            else if (type === 'options') {
+                title.innerText = "オプション設定";
+                document.getElementById('viewOptions').classList.add('active');
+            } 
+            else if (type === 'history') {
+                title.innerText = "注文履歴";
+                document.getElementById('viewHistory').classList.add('active');
+                document.getElementById('footBtnHistory').classList.add('active');
+                renderHistoryList();
+            } 
+            else if (type === 'checkout') {
+                title.innerText = "お会計確認";
+                document.getElementById('viewCheckout').classList.add('active');
+                document.getElementById('footBtnCheckout').classList.add('active');
+                document.getElementById('checkoutActiveArea').style.display = "flex";
+                document.getElementById('checkoutCompleteArea').style.display = "none";
+                renderCheckoutList();
+            } 
+            else if (type === 'call') {
+                title.innerText = "呼出中";
+                document.getElementById('viewCall').classList.add('active');
+                document.getElementById('footBtnCall').classList.add('active');
+            }
+        }
+
+        // --- メニュー描画 ---
+        function renderMainCategories() {
+            const container = document.getElementById('mainCategories');
+            container.innerHTML = "";
+            Object.keys(menuData).forEach(cat => {
+                const btn = document.createElement('div');
+                btn.className = `category-btn ${cat === currentMainCat ? 'active' : ''}`;
+                btn.innerText = cat;
+                btn.onclick = () => {
+                    currentMainCat = cat;
+                    currentSubCat = Object.keys(menuData[cat])[0];
+                    renderMainCategories();
+                    renderSubCategories();
+                    renderProducts();
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function renderSubCategories() {
+            const container = document.getElementById('subCategories');
+            container.innerHTML = "";
+            Object.keys(menuData[currentMainCat]).forEach(sub => {
+                const tab = document.createElement('div');
+                tab.className = `sub-tab ${sub === currentSubCat ? 'active' : ''}`;
+                tab.innerText = sub;
+                tab.onclick = () => {
+                    currentSubCat = sub;
+                    renderSubCategories();
+                    renderProducts();
+                };
+                container.appendChild(tab);
+            });
+        }
+
+        function renderProducts() {
+            const grid = document.getElementById('productGrid');
+            grid.innerHTML = "";
+            const products = menuData[currentMainCat][currentSubCat] || [];
+
+            products.forEach(p => {
+                const card = document.createElement('div');
+                const isSelected = selectedProduct && selectedProduct.id === p.id;
+                card.className = `product-card ${isSelected ? 'active' : ''}`;
+                card.onclick = () => selectProductForOptions(p);
+
+                let iconHtml = '<div class="sushi-icon"></div>';
+                if(p.type === 'none') {
+                    iconHtml = '<span style="font-size:3rem;">🍜</span>';
+                } else if (p.name.includes("プリン") || p.name.includes("ジェラート")) {
+                    iconHtml = '<span style="font-size:3rem;">🍮</span>';
+                }
+
+                card.innerHTML = `
+                    <div class="product-img-mock ${p.type}">${iconHtml}</div>
+                    <div class="product-info">
+                        <div class="product-name">${p.name}</div>
+                        <div class="product-price">${p.price}円</div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // --- オプション処理 ---
+        function selectProductForOptions(product) {
+            selectedProduct = product;
+            currentOptions = { wasabi: "あり", shari: "普通", qty: 1 };
+            
+            document.getElementById('optProductName').innerText = product.name;
+            document.getElementById('panelQty').innerText = "1";
+            
+            resetOptionButtons();
+            renderProducts(); 
+            switchRightView('options');
+        }
+
+        function resetOptionButtons() {
+            document.getElementById('optWasabiIn').classList.add('active');
+            document.getElementById('optWasabiOut').classList.remove('active');
+            document.getElementById('optShariNormal').classList.add('active');
+            document.getElementById('optShariMini').classList.remove('active');
+        }
+
+        function setOption(type, value) {
+            currentOptions[type] = value;
+            if (type === 'wasabi') {
+                document.getElementById('optWasabiIn').classList.toggle('active', value === 'あり');
+                document.getElementById('optWasabiOut').classList.toggle('active', value === 'なし');
+            } else {
+                document.getElementById('optShariNormal').classList.toggle('active', value === '普通');
+                document.getElementById('optShariMini').classList.toggle('active', value === '半分');
+            }
+        }
+
+        function changeQty(diff) {
+            let nq = document.getElementById('panelQty');
+            let newQty = parseInt(nq.innerText) + diff;
+            if(newQty >= 1 && newQty <= 4) {
+                currentOptions.qty = newQty;
+                nq.innerText = newQty;
+            }
+        }
+
+        // --- カート処理 ---
+        function addToCart() {
+            cart.push({
+                product: selectedProduct,
+                options: { ...currentOptions }
+            });
+            switchRightView('none');
+            updateCartFooter();
+        }
+
+        function updateCartFooter() {
+            const count = cart.reduce((acc, item) => acc + item.options.qty, 0);
+            document.getElementById('cartCount').innerText = count;
+            document.getElementById('orderSubmitBtn').disabled = (count === 0);
+        }
+
+        // --- 注文確定処理（1個ずつ届く） ---
+        function submitOrder() {
+            if(cart.length === 0) return;
+
+            cart.forEach(cartItem => {
+                for(let i = 0; i < cartItem.options.qty; i++) {
+                    const uniqueId = 'item_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+                    const singleItem = {
+                        id: uniqueId,
+                        product: cartItem.product,
+                        options: { wasabi: cartItem.options.wasabi, shari: cartItem.options.shari },
+                        status: '調理中'
+                    };
+                    
+                    orderHistory.push(singleItem); 
+                    deliveryQueue.push(singleItem); 
+                }
+            });
+
+            cart = [];
+            updateCartFooter();
+            switchRightView('history');
+
+            if (!isDelivering) {
+                setTimeout(processDeliveryQueue, 6000);
+            }
+        }
+
+        function processDeliveryQueue() {
+            if (deliveryQueue.length === 0) {
+                isDelivering = false;
+                return; 
+            }
+
+            isDelivering = true;
+            const currentItem = deliveryQueue.shift();
+
+            const target = orderHistory.find(h => h.id === currentItem.id);
+            if (target) target.status = 'お届け済';
+
+            if(activePanelType === 'history') {
+                renderHistoryList();
+            }
+
+            document.getElementById('deliveryToastName').innerText = `🍣 まもなく「${currentItem.product.name}」が到着します！ 🍣`;
+
+            deliveryAudio.currentTime = 0;
+            deliveryAudio.play().catch(e => console.log("Audio play blocked: ", e));
+
+            const toast = document.getElementById('deliveryToast');
+            toast.classList.add('show');
+
+            setTimeout(() => {
+                toast.classList.remove('show');
+                
+                if (deliveryQueue.length > 0) {
+                    setTimeout(processDeliveryQueue, 5000);
+                } else {
+                    isDelivering = false;
+                }
+            }, 4500);
+        }
+
+        // --- インサイドパネル用リストレンダリング ---
+        function renderHistoryList() {
+            const list = document.getElementById('historyList');
+            list.innerHTML = "";
+
+            if(orderHistory.length === 0) {
+                list.innerHTML = `<div style="text-align:center; color:#888; margin-top:5px;">履歴がありません。</div>`;
+                return;
+            }
+
+            [...orderHistory].reverse().forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'mini-list-item';
+                div.innerHTML = `
+                    <div class="item-top">
+                        <span>${item.product.name}</span>
+                        <span style="color:${item.status === 'お届け済' ? 'green' : 'orange'};">${item.status}</span>
+                    </div>
+                    <div style="color:#666; font-size:0.8rem;">サビ:${item.options.wasabi} / シャリ:${item.options.shari}</div>
+                    <div style="text-align:right; font-weight:bold; margin-top:2px;">1皿 / ${item.product.price}円</div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function renderCheckoutList() {
+            const list = document.getElementById('checkoutList');
+            list.innerHTML = "";
+
+            let total = 0;
+            let totalQty = orderHistory.length;
+
+            orderHistory.forEach(item => {
+                total += item.product.price;
+                const div = document.createElement('div');
+                div.className = 'mini-list-item';
+                div.innerHTML = `
+                    <div class="item-top">
+                        <span>${item.product.name}</span>
+                        <span>1皿</span>
+                    </div>
+                    <div style="text-align:right; color:var(--primary-color); font-weight:bold;">${item.product.price}円</div>
+                `;
+                list.appendChild(div);
+            });
+
+            if(orderHistory.length === 0) {
+                list.innerHTML = `<div style="text-align:center; color:#888; margin-top:5px;">ご注文はありません。</div>`;
+            }
+
+            document.getElementById('checkoutSummary').innerHTML = `
+                <div>合計皿数: ${totalQty} 皿</div>
+                <div style="color:var(--primary-color); font-size:1.4rem; margin-top:4px;">合計金額: ${total} 円</div>
+            `;
+        }
+
+        function finalCheckoutInFrame() {
+            if(orderHistory.length === 0) return;
+            orderHistory = [];
+            deliveryQueue = [];
+            isDelivering = false;
+
+            document.getElementById('checkoutActiveArea').style.display = "none";
+            document.getElementById('checkoutCompleteArea').style.display = "block";
+        }
+    </script>
+</body>
+</html>
